@@ -1,0 +1,40 @@
+/* TODO: replace with exact fonts/colors from reference site */
+:root {
+  color-scheme: light;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), Consolas, monospace;
+  --bg: #f5f7f8;
+  --surface: #fff;
+  --raised: #edf1f3;
+  --text: #141f27;
+  --muted: #52636d;
+  --line: #dbe3e7;
+  --brand: #08736a;
+  --brand-strong: #075b54;
+  --brand-soft: #dff2ee;
+  --ok: #08734f;
+  --warn: #8c500e;
+  --critical: #aa3038;
+  --info: #285caa;
+  --on-brand: #fff;
+  --shadow: 0 8px 32px #1426310c;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #10181d;
+  --surface: #172229;
+  --raised: #1d2b33;
+  --text: #e9f1f4;
+  --muted: #aabac3;
+  --line: #32434c;
+  --brand: #65d5c3;
+  --brand-strong: #89e8d8;
+  --brand-soft: #193c37;
+  --ok: #75d5ac;
+  --warn: #ffbe70;
+  --critical: #ff9b9f;
+  --info: #9cbbff;
+  --on-brand: #102320;
+  --shadow: 0 8px 32px #0004;
+}
+

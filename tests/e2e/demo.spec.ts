@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const demo = { email: 'owner@demo.local', password: 'Demo@12345' }
+async function signIn(page: Page, password = demo.password) {
+  await page.getByLabel('Email address').fill(demo.email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+}
+
+test('landing, owner sign-in, protection, and sign-out', async ({ page }) => {
+  await page.goto('/dashboard/machines')
+  await expect(page).toHaveURL(/auth\/login\?next=/)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: /The AI that unifies smart factory monitoring/ })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Live product preview' }).getByText('Press-4')).toBeVisible()
+  await page.getByRole('link', { name: 'Open dashboard' }).click()
+  await signIn(page, 'Incorrect123')
+  await expect(page.getByRole('alert')).toContainText('incorrect')
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Press-4' })).toBeVisible()
+  await page.goto('/auth/signup')
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await page.getByRole('button', { name: 'Owner account' }).click()
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page).toHaveURL(/auth\/login/)
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+})
+
+test('forgot-password code, validation, and reset', async ({ page }) => {
+  await page.goto('/auth/login')
+  await page.getByRole('link', { name: 'Forgot password?' }).click()
+  await page.getByLabel('Email address').fill(demo.email)
+  await page.getByRole('button', { name: 'Send verification code' }).click()
+  await expect(page.getByText('Dev mailbox')).toBeVisible()
+  const code = (await page.getByLabel('Demo verification code').textContent())!.trim()
+  const wrong = code === '123456' ? '654321' : '123456'
+  for (const [i, digit] of [...wrong].entries()) await page.getByLabel('Digit ' + (i + 1)).fill(digit)
+  await page.getByRole('button', { name: 'Verify code' }).click()
+  await expect(page.getByRole('alert')).toContainText('incorrect')
+  await page.getByLabel('Digit 1').evaluate((input, code) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', code)
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, code)
+  await page.getByRole('button', { name: 'Verify code' }).click()
+  await page.getByLabel('New password', { exact: true }).fill('abc123')
+  await page.getByLabel('Confirm password', { exact: true }).fill('Mismatch1')
+  await page.getByRole('button', { name: 'Reset password' }).click()
+  await expect(page.getByText('Use 8–128 characters with a letter and a number.')).toBeVisible()
+  await page.getByLabel('New password', { exact: true }).fill('UpdatedDemo123')
+  await page.getByRole('button', { name: 'Reset password' }).click()
+  await expect(page.getByText('Passwords do not match.')).toBeVisible()
+  await page.getByLabel('Confirm password', { exact: true }).fill('UpdatedDemo123')
+  await page.getByRole('button', { name: 'Reset password' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  await signIn(page, 'UpdatedDemo123')
+  await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
+})
+
+test('fault turns into a toast, correlated incident, anomaly marker, and predicted failure', async ({ page }) => {
+  await page.goto('/auth/login')
+  await signIn(page)
+  await page.getByRole('navigation', { name: 'Dashboard navigation' }).getByRole('link', { name: 'System Health' }).click()
+  await page.getByLabel('Target machine').selectOption('press-04')
+  await page.getByLabel('Fault scenario').selectOption('cooling_failure')
+  await page.getByRole('button', { name: 'Inject fault' }).click()
+  await expect(page.locator('.toast-stack')).toContainText('Cooling failure · press-04')
+  await page.getByRole('link', { name: 'View cooling failure incident' }).click()
+  await expect(page.getByRole('heading', { name: 'Correlation timeline' })).toBeVisible()
+  await expect(page.getByText('Cooling controller reported low flow and missed response.')).toBeVisible()
+  await page.goto('/dashboard/machines/press-04')
+  await expect(page.getByRole('heading', { name: 'Press-4' })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Temperature history.*1 anomaly/ })).toBeVisible()
+  await expect(page.getByText(/Estimated time to failure/).locator('..')).not.toContainText('No failure forecast')
+})
+
+test('offline authentication displays a usable error', async ({ page, context }) => {
+  await page.goto('/auth/login')
+  await expect(page.getByLabel('Email address')).toBeVisible()
+  await context.setOffline(true)
+  await signIn(page)
+  await expect(page.getByRole('alert')).toContainText('offline')
+})
+
