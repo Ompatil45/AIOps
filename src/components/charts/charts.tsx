@@ -28,7 +28,7 @@ export function SensorChart({ frames, metric, range, units, threshold, markers }
       <XAxis dataKey="time" type="number" domain={['dataMin', 'dataMax']} tickFormatter={axisTime} minTickGap={38} tick={{ fontSize: 10, fill: 'var(--muted)' }} axisLine={false} tickLine={false}/>
       <YAxis width={48} tick={{ fontSize: 10, fill: 'var(--muted)' }} domain={limit === undefined ? ['auto', 'auto'] : ([lo, hi]: readonly [number, number]) => [Math.floor(Math.min(lo, limit) - 0.5), Math.ceil(Math.max(hi, limit) + 0.5)]} axisLine={false} tickLine={false}/>
       <Tooltip labelFormatter={(value) => typeof value === 'number' ? axisTime(value) : value} contentStyle={tooltip} formatter={(value) => [String(value) + ' ' + unit, display.label]}/>
-      {limit !== undefined && <ReferenceArea y1={isMinimumThreshold(metric) ? undefined : limit} y2={isMinimumThreshold(metric) ? limit : undefined} fill="var(--critical)" fillOpacity={0.09}/>}
+      {limit !== undefined && <ReferenceArea y1={isMinimumThreshold(metric) ? limit : undefined} y2={isMinimumThreshold(metric) ? undefined : limit} fill="var(--critical)" fillOpacity={0.09}/>}
       {limit !== undefined && <ReferenceLine y={limit} stroke="var(--critical)" strokeDasharray="5 5"/>}
       <Line type="monotone" dataKey="value" stroke={display.color} strokeWidth={2} dot={false} isAnimationActive={false}/>
       {visible.map((point) => <ReferenceDot key={point.id} x={point.time} y={point.value} r={5} fill="var(--critical)" stroke="var(--surface)"/>)}

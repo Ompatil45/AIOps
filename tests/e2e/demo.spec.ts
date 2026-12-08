@@ -186,6 +186,11 @@ test('all sensor readings are available with selectable history and thresholds',
   await page.locator('a.machine-card[href$="press-04"]').click()
   const sensors = page.getByRole('group', { name: 'Select a sensor chart' })
   await expect(sensors.getByRole('button')).toHaveCount(7)
+  const shadedArea = page.locator('.sensor-history .recharts-reference-area-rect')
+  const limitLine = page.locator('.sensor-history .recharts-reference-line-line')
+  const limitY = async () => Number(await limitLine.getAttribute('y1'))
+  const shadedY = () => shadedArea.evaluate((area: SVGGraphicsElement) => area.getBBox().y)
+  expect(await shadedY()).toBeLessThan(await limitY())
   const proximity = sensors.getByRole('button', { name: /^Proximity/ })
   await expect(proximity).toContainText(/\d+\.\d+ mm/)
   await expect(proximity).toContainText('Min 8.0 mm')
@@ -194,6 +199,7 @@ test('all sensor readings are available with selectable history and thresholds',
   await expect(
     page.getByRole('img', { name: /Proximity history in mm/ }),
   ).toBeVisible()
+  expect(await shadedY()).toBeCloseTo(await limitY(), 2)
 
   const nav = page.getByRole('navigation', { name: 'Dashboard navigation' })
   await nav.getByRole('link', { name: 'Settings', exact: true }).click()
