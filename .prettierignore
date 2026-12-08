@@ -1,5 +1,7 @@
 package-lock.json
 .next
+.next-dev
+.next-production
 test-results
 playwright-report
 next-env.d.ts

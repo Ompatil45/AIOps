@@ -70,7 +70,7 @@
 .health-detail .health-ring span { font-size: 17px; }
 .health-detail>div:last-child { display: flex; align-items: center; gap: 5px; color: var(--muted); }
 .chart,.histogram,.sparkline { min-width: 0; }
-.sparkline { height: 37px; }
+.sparkline { display: block; width: 100%; height: 37px; }
 .chart { height: 198px; }
 .histogram { height: 140px; }
 .two-grid,.three-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 15px; }
@@ -96,11 +96,16 @@
 .segmented { display: flex; border: 1px solid var(--line); border-radius: 7px; padding: 2px; }
 .segmented button { min-height: 28px; min-width: 33px; padding: 3px 6px; border-radius: 5px; color: var(--muted); font-size: 12px; }
 .segmented button[aria-pressed='true'] { background: var(--brand-soft); color: var(--brand-strong); font-weight: 650; }
-.sensor-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-.sensor-grid>article { min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 9px; }
-.sensor-grid header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
-.sensor-grid h3 { font-size: 14px; }
-.sensor-grid strong { font: 650 13px var(--font-mono); white-space: nowrap; }
+.sensor-readings { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(145px,100%),1fr)); gap: 9px; margin-bottom: 13px; }
+.sensor-reading { min-width: 0; display: grid; gap: 4px; text-align: left; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.sensor-reading:hover { border-color: var(--brand); }
+.sensor-reading[aria-pressed='true'] { border-color: var(--brand); background: var(--brand-soft); }
+.sensor-title { font-weight: 650; }
+.sensor-description,.sensor-reading small { font-size: 11px; color: var(--muted); }
+.sensor-reading .danger-text { color: var(--critical); }
+.sensor-reading strong { font: 650 14px var(--font-mono); white-space: nowrap; }
+.sensor-history { min-width: 0; border: 1px solid var(--line); border-radius: 9px; padding: 9px; }
+.sensor-history h3 { font-size: 14px; margin-bottom: 5px; }
 .filters { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 9px; }
 .table-scroll { overflow-x: auto; width: 100%; }
 table { width: 100%; min-width: 410px; border-collapse: collapse; text-align: left; }
@@ -169,7 +174,7 @@ table td small { display: block; color: var(--muted); }
   .dashboard-main { padding-inline: 11px; gap: 12px; }
   .dashboard-main>.page-heading { margin-bottom: 0; }
   .kpi-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .overview-grid,.two-grid,.three-grid,.sensor-grid { grid-template-columns: minmax(0,1fr); }
+  .overview-grid,.two-grid,.three-grid { grid-template-columns: minmax(0,1fr); }
   .panel { padding: 12px; }
   .machine-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }

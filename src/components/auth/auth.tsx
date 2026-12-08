@@ -9,10 +9,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, ArrowLeft, ArrowRight, CircleCheck, Eye, EyeOff, Factory, LockKeyhole, Mail, Radio, X } from 'lucide-react'
 import { z } from 'zod'
 import { CodeInput } from './code-input'
+import { PasswordRules } from './password-rules'
 import { Badge, Brand, ErrorState, Loading, ThemeToggle } from '@/components/ui/primitives'
 import { queries } from '@/hooks/use-plant'
 import { ApiError, errorMessage } from '@/lib/errors'
-import { challengeSchema, forgotSchema, loginSchema, passwordRules, resetSchema, signupSchema, verifiedSchema, verifySchema } from '@/lib/schemas'
+import { challengeSchema, forgotSchema, loginSchema, resetSchema, signupSchema, verifiedSchema, verifySchema } from '@/lib/schemas'
 import { isDemo, services } from '@/lib/services'
 import { demoCredentials } from '@/lib/services/mock/auth'
 import { read, write } from '@/lib/services/mock/storage'
@@ -40,13 +41,6 @@ const details: Record<AuthStep, { title: string; description: string; submit: st
 }
 function nextDestination(next: string) {
   return /^\/dashboard(?:\/|\?|$)/.test(next) && !next.includes('\\') ? next : '/dashboard'
-}
-
-export function PasswordRules({ value }: { value: string }) {
-  const score = passwordRules.filter((rule) => rule.test(value)).length
-  return <div className="password-rules"><div className="strength-meter" aria-label={score + ' of 3 password rules met'} role="meter" aria-valuemin={0} aria-valuemax={3} aria-valuenow={score}>{passwordRules.map((rule, i) => <span key={rule.label} className={i < score ? 'filled' : ''}/>)}</div>
-    <ul>{passwordRules.map((rule) => <li key={rule.label} className={rule.test(value) ? 'met' : ''}><CircleCheck size={13} aria-hidden="true"/><span>{rule.label}</span><span className="sr-only">{rule.test(value) ? ' met' : ' required'}</span></li>)}</ul>
-  </div>
 }
 
 export function AuthFrame({ children }: { children: ReactNode }) {

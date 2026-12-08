@@ -1,15 +1,16 @@
 import { z } from 'zod'
+import { defaultThresholds, metricNames } from './sensors'
+
+export { metricNames } from './sensors'
 
 const id = z.string().min(1)
 const timestamp = z.iso.datetime({ offset: true })
-export const metricNames = ['temperature_c', 'vibration_rms_mm_s', 'current_a', 'acoustic_db', 'pressure_kpa', 'proximity_mm', 'strain_ue'] as const
-export const requiredMetrics = [metricNames[0], metricNames[1], metricNames[2]] as const
 export const rangeSchema = z.enum(['live', '15m', '1h', '24h', '7d'])
 export const severitySchema = z.enum(['info', 'warning', 'critical'])
 export const statusSchema = z.enum(['open', 'acknowledged', 'resolved'])
 export const levelSchema = z.enum(['DEBUG', 'INFO', 'WARN', 'ERROR'])
 export const engineSchema = z.enum(['rule_based', 'ml', 'llm'])
-export const scenarioSchema = z.enum(['bearing_wear', 'motor_overload', 'network_degradation', 'bad_deployment', 'sensor_fault', 'cooling_failure'])
+export const scenarioSchema = z.enum(['bearing_wear', 'motor_overload', 'network_degradation', 'bad_deployment', 'sensor_fault', 'cooling_failure', 'abnormal_noise', 'pressure_surge', 'proximity_obstruction', 'excessive_strain'])
 export const metricsSchema = z.object({
   temperature_c: z.number(), vibration_rms_mm_s: z.number(), current_a: z.number(),
   acoustic_db: z.number().nullable(), pressure_kpa: z.number().nullable(),
@@ -39,14 +40,20 @@ export const incidentSchema = z.object({
 export const predictionSchema = z.object({ machine_id: id, probability: z.number(), remaining_hours: z.number().nullable(), confidence: z.number(), engine: engineSchema, history: z.array(z.object({ ts: timestamp, risk: z.number() })) })
 export const workOrderInputSchema = z.object({ machine_id: id, title: z.string().trim().min(3).max(120), notes: z.string().trim().max(500) })
 export const workOrderSchema = workOrderInputSchema.extend({ id, ts: timestamp, status: z.enum(['open', 'completed']) })
-export const ruleInputSchema = z.object({ name: z.string().trim().min(2).max(80), metric: z.enum(requiredMetrics), threshold: z.number().positive(), severity: severitySchema, enabled: z.boolean() })
+export const ruleInputSchema = z.object({ name: z.string().trim().min(2).max(80), metric: z.enum(metricNames), threshold: z.number().positive(), severity: severitySchema, enabled: z.boolean() })
 export const ruleSchema = ruleInputSchema.extend({ id })
 export const alertSchema = z.object({ id, machine_id: id, ts: timestamp, title: id, severity: severitySchema, status: statusSchema, rule_id: id.optional(), incident_id: id.optional() })
 export const settingsSchema = z.object({
   mode: z.enum(['demo', 'mqtt']), speed: z.union([z.literal(1), z.literal(5), z.literal(20)]),
   paused: z.boolean(), random_faults: z.boolean(), simulate_error: z.boolean(),
   provider: z.enum(['none', 'openai', 'anthropic']), units: z.enum(['metric', 'imperial']),
-  thresholds: z.object({ temperature_c: z.number().positive(), vibration_rms_mm_s: z.number().positive(), current_a: z.number().positive() }),
+  thresholds: z.object({
+    temperature_c: z.number().positive(), vibration_rms_mm_s: z.number().positive(), current_a: z.number().positive(),
+    acoustic_db: z.number().positive().default(defaultThresholds.acoustic_db),
+    pressure_kpa: z.number().positive().default(defaultThresholds.pressure_kpa),
+    proximity_mm: z.number().positive().default(defaultThresholds.proximity_mm),
+    strain_ue: z.number().positive().default(defaultThresholds.strain_ue),
+  }),
   critical_toasts: z.boolean(),
 })
 export const systemSchema = z.object({

@@ -4,19 +4,23 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import dynamic from 'next/dynamic'
 import { Activity, Bell, ChevronDown, ChevronRight, ClipboardList, Cpu, FileText, GitMerge, House, LogOut, Menu, Search, Settings2, ShieldAlert, UserRound, X } from 'lucide-react'
 import { Badge, Brand, Empty, ErrorState, Loading, ThemeToggle } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/dialog'
-import { PasswordRules } from '@/components/auth/auth'
-import { queries, usePlantStream, useScope } from '@/hooks/use-plant'
+import { queries, usePlantStream } from '@/hooks/use-plant'
 import { services } from '@/lib/services'
-import { changePasswordSchema } from '@/lib/schemas'
 import { dateTime } from '@/lib/format'
 import { useUi } from '@/store/ui'
-import type { ChangePasswordInput, User } from '@/types'
-import { ApiError, errorMessage } from '@/lib/errors'
+import type { Machine, SystemStatus, User } from '@/types'
+import { errorMessage } from '@/lib/errors'
+
+const ChangePassword = dynamic(() => import('@/components/auth/change-password').then((module) => module.ChangePassword), {
+  loading: () => <Loading label="Loading password form" />,
+})
+const machineOptions = (machines: Machine[]) =>
+  machines.map(({ id, name, kind, plant, line }) => ({ id, name, kind, plant, line }))
+const systemConnection = (status: SystemStatus) => status.connection
 
 const nav = [
   { path: '/dashboard', name: 'Overview', icon: House },
@@ -29,26 +33,6 @@ const nav = [
   { path: '/dashboard/system', name: 'System Health', icon: Activity },
   { path: '/dashboard/settings', name: 'Settings', icon: Settings2 },
 ]
-export function ChangePassword({ close }: { close?: () => void }) {
-  const { register, handleSubmit, watch, reset, setError, formState: { errors } } = useForm({
-    resolver: zodResolver(changePasswordSchema), defaultValues: { current: '', password: '', confirm: '' },
-  })
-  const notify = useUi((s) => s.notify)
-  const mutation = useMutation({
-    mutationFn: (values: ChangePasswordInput) => services.auth.changePassword(values),
-    onSuccess: () => { reset(); notify('Password updated'); close?.() },
-    onError: (error) => {
-      if (error instanceof ApiError && error.fields?.current) setError('current', { message: error.fields.current }, { shouldFocus: true })
-      notify(errorMessage(error), 'critical')
-    },
-  })
-  return <form className="form-stack" onSubmit={handleSubmit((values) => mutation.mutateAsync(values).catch(() => undefined))}>
-    {mutation.isError && <ErrorState error={mutation.error}/>}
-    {(['current', 'password', 'confirm'] as const).map((key) => <div key={key} className="field"><label htmlFor={'change-' + key}>{({ current: 'Current password', password: 'New password', confirm: 'Confirm new password' })[key]}</label><input id={'change-' + key} type="password" autoComplete={key === 'current' ? 'current-password' : 'new-password'} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? 'change-' + key + '-error' : undefined} {...register(key)}/>{errors[key] && <small className="field-error" id={'change-' + key + '-error'}>{errors[key]?.message}</small>}{key === 'password' && <PasswordRules value={watch('password')}/>}</div>)}
-    <button className="button primary" type="submit" disabled={mutation.isPending}>{mutation.isPending ? 'Saving…' : 'Change password'}</button>
-  </form>
-}
-
 export function DashboardShell({ children }: { children: ReactNode }) {
   const session = useQuery({ ...queries.session, refetchInterval: 30_000 })
   const router = useRouter()
@@ -65,13 +49,13 @@ function DashboardFrame({ children, user }: { children: ReactNode; user: User })
   const router = useRouter()
   const pathname = usePathname()
   const queryClient = useQueryClient()
-  const { machines } = useScope()
+  const { data: machines = [] } = useQuery({ ...queries.machines, select: machineOptions })
   const plant = useUi((s) => s.plant)
   const line = useUi((s) => s.line)
   const setPlant = useUi((s) => s.setPlant)
   const setLine = useUi((s) => s.setLine)
   const { data: settings } = useQuery(queries.settings)
-  const { data: system } = useQuery(queries.system)
+  const { data: connection } = useQuery({ ...queries.system, select: systemConnection, enabled: settings?.mode === 'mqtt' })
   const { data: alerts = [] } = useQuery(queries.alerts)
   const online = usePlantStream(true, true)
   const [panel, setPanel] = useState<'account' | 'alerts' | 'search' | null>(null)
@@ -113,7 +97,7 @@ function DashboardFrame({ children, user }: { children: ReactNode; user: User })
     ...nav.filter((item) => item.name.toLowerCase().includes(token)).map((item) => ({ href: item.path, title: item.name, detail: 'Dashboard page' })),
     ...machines.filter((item) => [item.name, item.kind, item.id, item.plant, item.line].join(' ').toLowerCase().includes(token)).map((item) => ({ href: '/dashboard/machines/' + item.id, title: item.name, detail: item.plant + ' / ' + item.line })),
   ].slice(0, 8) : []
-  const source = settings?.mode === 'mqtt' ? system?.connection === 'connected' && online ? 'MQTT connected' : 'Disconnected' : settings?.paused ? 'Demo paused' : online ? 'Demo data' : 'Disconnected'
+  const source = settings?.mode === 'mqtt' ? connection === 'connected' && online ? 'MQTT connected' : 'Disconnected' : settings?.paused ? 'Demo paused' : online ? 'Demo data' : 'Disconnected'
   return <div className="dashboard-shell">
     {drawer && <button type="button" className="sidebar-scrim" aria-label="Close sidebar" onClick={closeDrawer}/>}
     <aside id="dashboard-sidebar" className={'sidebar ' + (drawer ? 'open' : '')}>

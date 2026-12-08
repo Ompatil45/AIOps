@@ -15,6 +15,24 @@ Open [http://localhost:3000](http://localhost:3000) and choose **Open dashboard*
 
 The demo uses browser storage for owner changes, alert rules, work orders, settings, and incident evidence. Creating a custom owner replaces the demo owner in that browser. To return to the initial demo, clear site data or open a new browser profile. Browser storage and the route cookie simulate an owner session for the demo. Keep production accounts and real API keys on the backend.
 
+For a local demo without on-demand development compilation, run `npm run build` once and then `npm start`. Use `npm run dev` when editing the app. The development server writes to `.next-dev` and the production build writes to `.next-production`, so their generated files stay separate.
+
+## Sensor telemetry
+
+Every demo machine streams seven sensor channels. Open a machine, select a sensor reading, and choose a time range to inspect its history.
+
+| Sensor | Reading | Demo threshold |
+| --- | --- | --- |
+| Temperature | Machine temperature in °C | ≥ 82 °C |
+| Vibration | Vibration RMS in mm/s | ≥ 4.5 mm/s |
+| Current | Motor or electrical current in A | ≥ 25 A |
+| Acoustic | Machine sound level in dB | ≥ 85 dB |
+| Pressure | Fluid or air pressure in kPa | ≥ 520 kPa |
+| Proximity | Object clearance in mm | ≤ 8 mm |
+| Strain | Mechanical deformation in microstrain (µε) | ≥ 175 µε |
+
+Set chart and anomaly limits in **Settings**. Configure independent notification thresholds in **Alerts & Notifications**. **System Health** can simulate abnormal noise, a pressure surge, a proximity obstruction, or excessive strain, in addition to the existing scenarios. All readings and fault events originate in the browser simulator.
+
 ## Walk through a fault
 
 1. Open **System Health** and select **Press-4** as the target machine.
@@ -23,7 +41,7 @@ The demo uses browser storage for owner changes, alert rules, work orders, setti
 4. Open **Machines → Press-4** to see the anomaly marker, health change, and updated prediction. Check the matching event in **Logs** and the alert in **Alerts & Notifications**.
 5. In **Maintenance**, create a work order and complete it. The order survives a reload.
 
-The simulator starts with 12 machines across two plants and three lines. It generates seven days of deterministic historical signals and samples live at 1×, 5×, or 20×. Six fault scenarios generate correlated events. Signal history is bounded to 300 points per machine and charts refresh in batches. Failures and recommendations are rule-based demo outputs.
+The simulator starts with 12 machines across two plants and three lines. It generates seven days of deterministic historical signals and samples live at 1×, 5×, or 20×. Ten fault scenarios generate correlated events. Signal history is bounded to 300 points per machine and charts refresh in batches. Failures and recommendations are rule-based demo outputs.
 
 To try account recovery, use **Forgot password?** and open the **Dev mailbox** on the code screen. The mock sender also logs the code in the browser console. Codes expire after ten minutes, allow five attempts, and can be resent after 30 seconds. Signup verification is optional through `NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION_ON_SIGNUP`. The mock mailbox is in memory, so use **Resend code** after a full browser refresh on the verification screen.
 

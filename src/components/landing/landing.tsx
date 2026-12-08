@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { animate, useInView, useReducedMotion } from 'framer-motion'
-import { Activity, ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Boxes, CarFront, ChartNoAxesCombined, ChevronRight, CircleCheck, Cpu, Factory, GitMerge, Menu, Radio, Server, Terminal, Thermometer, X, Zap } from 'lucide-react'
+import { Activity, ArrowDown, ArrowRight, ArrowUpRight, AudioLines, Boxes, CarFront, ChartNoAxesCombined, ChevronRight, CircleCheck, Cpu, Gauge, Factory, GitMerge, Menu, Radio, Server, Terminal, Thermometer, ScanLine, Ruler, Volume2, X, Zap } from 'lucide-react'
 import { queries, usePlantStream } from '@/hooks/use-plant'
 import { Badge, Brand, ErrorState, Loading, ThemeToggle } from '@/components/ui/primitives'
 import { clock, metricInfo } from '@/lib/format'
@@ -13,7 +12,7 @@ import { previewMachineId } from '@/lib/project'
 
 const sections = [['Approach', '#approach'], ['Objectives', '#objectives'], ['Applications', '#applications']]
 const features = [
-  { icon: Cpu, title: 'IoT-Based Monitoring', body: 'Capture temperature, vibration and current at the edge for a live view of machine condition.' },
+  { icon: Cpu, title: 'IoT-Based Monitoring', body: 'Track temperature, vibration, current, sound, pressure, clearance, and strain at the machine.' },
   { icon: ChartNoAxesCombined, title: 'AI-Powered Analysis', body: 'Surface unusual patterns and forecast failure risk with a rule-based engine ready for future models.' },
   { icon: GitMerge, title: 'Root Cause Analysis', body: 'Correlate changes in sensor signals with software and network events on one timeline.' },
   { icon: Activity, title: 'Unified Dashboard', body: 'Track plant health, investigate incidents, and turn findings into maintenance work orders.' },
@@ -26,18 +25,28 @@ const domains = [
   { icon: Server, title: 'Production Facilities', body: 'Connect machine telemetry with operational software.' },
 ]
 const technology = ['IoT Sensors', 'STM32', 'Raspberry Pi', 'MQTT', 'Software Logs', 'AI/ML', 'Root Cause Analysis', 'Live Dashboard']
-const metricIcons = { temperature_c: Thermometer, vibration_rms_mm_s: AudioLines, current_a: Zap }
+const metricIcons = { temperature_c: Thermometer, vibration_rms_mm_s: AudioLines, current_a: Zap, acoustic_db: Volume2, pressure_kpa: Gauge, proximity_mm: ScanLine, strain_ue: Ruler }
 
 function Counter({ value, title }: { value: number; title: string }) {
   const ref = useRef<HTMLDivElement>(null)
-  const visible = useInView(ref, { once: true })
-  const reduced = useReducedMotion()
   const [display, setDisplay] = useState(value)
   useEffect(() => {
-    if (!visible || reduced) return
-    const controls = animate(0, value, { duration: 0.7, onUpdate: (n) => setDisplay(Math.round(n)) })
-    return () => controls.stop()
-  }, [reduced, value, visible])
+    const target = ref.current
+    if (!target || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let cancelled = false
+    let stop: (() => void) | undefined
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return
+      observer.disconnect()
+      void import('framer-motion').then(({ animate }) => {
+        if (cancelled) return
+        const controls = animate(0, value, { duration: 0.7, onUpdate: (n) => setDisplay(Math.round(n)) })
+        stop = () => controls.stop()
+      }).catch(() => setDisplay(value))
+    })
+    observer.observe(target)
+    return () => { cancelled = true; observer.disconnect(); stop?.() }
+  }, [value])
   return <div ref={ref}><strong aria-hidden="true">{display}</strong><span><span className="sr-only">{value} </span>{title}</span></div>
 }
 
@@ -61,7 +70,8 @@ function ProductPreview() {
       <div className="preview-metrics">{Object.entries(metricIcons).map(([key, Icon]) => {
         const metric = key as keyof typeof metricIcons
         const info = metricInfo[metric]
-        return <div key={metric}><span><Icon size={13}/> {metric === 'vibration_rms_mm_s' ? 'Vibration' : info.label}</span><strong>{asset.last.metrics[metric].toFixed(info.digits)} <small>{info.unit}</small></strong></div>
+        const reading = asset.last.metrics[metric]
+        return <div key={metric}><span><Icon size={13}/> {metric === 'vibration_rms_mm_s' ? 'Vibration' : info.label}</span><strong>{reading === null ? '—' : reading.toFixed(info.digits)} <small>{info.unit}</small></strong></div>
       })}</div>
       <div className="preview-log"><div className="preview-log-title"><span><Terminal size={13}/> Event stream</span><span>Rule-based model</span></div>
         <ul>{visibleLogs.map((log) => <li key={log.id}><time>{clock(log.ts)}</time><b>{log.level}</b><span>{log.message}</span></li>)}</ul>
@@ -86,7 +96,7 @@ export function Landing() {
           <div className="hero-kicker"><Radio size={15}/> Smart manufacturing</div>
           <h1>The AI that unifies <em>smart factory</em> monitoring</h1>
           <p>See machine signals, software logs, and maintenance risks together. Detect anomalies early and trace them to the events that caused them.</p>
-          <div className="hero-actions"><Link className="button primary large" href="/auth/login">Open dashboard <ArrowRight size={19}/></Link><a className="button secondary large" href="#approach">Explore Project <ArrowDown size={17}/></a></div>
+          <div className="hero-actions"><Link className="button primary large" href="/auth/login" prefetch>Open dashboard <ArrowRight size={19}/></Link><a className="button secondary large" href="#approach">Explore Project <ArrowDown size={17}/></a></div>
           <div className="hero-note"><span className="status-dot"/> {isDemo ? 'Live demo data · No hardware required' : 'Factory operations dashboard'}</div>
         </div><ProductPreview/></div>
       </section>
@@ -100,9 +110,9 @@ export function Landing() {
       </div></section>
       <section className="container marketing-section" id="applications"><div className="section-heading"><span>Applications</span><h2>Built for industrial operations</h2></div><div className="application-grid">{domains.map(({ icon: Icon, title, body }) => <article key={title}><Icon size={22}/><h3>{title}</h3><p>{body}</p></article>)}</div></section>
       <section className="architecture"><div className="container marketing-section"><div className="section-heading"><span>System architecture</span><h2>Edge to cloud</h2><p>The demo simulator follows the same telemetry contract as the future hardware path.</p></div><div className="architecture-grid">
-        <article><Cpu size={25}/><h3>Edge Layer</h3><p>STM32 devices sample temperature, vibration, current, and optional sensor channels.</p></article><ChevronRight className="architecture-arrow" aria-hidden="true"/><article><Radio size={25}/><h3>Gateway Layer</h3><p>A Raspberry Pi aggregates device readings and forwards messages over MQTT.</p></article><ChevronRight className="architecture-arrow" aria-hidden="true"/><article><Activity size={25}/><h3>Operations Platform</h3><p>Telemetry and application logs meet in the analytics pipeline and the live dashboard.</p></article>
+        <article><Cpu size={25}/><h3>Edge Layer</h3><p>STM32 devices sample temperature, vibration, current, acoustic, pressure, proximity, and strain channels.</p></article><ChevronRight className="architecture-arrow" aria-hidden="true"/><article><Radio size={25}/><h3>Gateway Layer</h3><p>A Raspberry Pi aggregates device readings and forwards messages over MQTT.</p></article><ChevronRight className="architecture-arrow" aria-hidden="true"/><article><Activity size={25}/><h3>Operations Platform</h3><p>Telemetry and application logs meet in the analytics pipeline and the live dashboard.</p></article>
       </div></div></section>
-      <section className="container marketing-section final-cta"><div><h2>Explore a live factory demo</h2><p>Inspect machines, follow live events, and simulate a fault from the dashboard.</p></div><Link className="button primary large" href="/auth/login">Sign in <ArrowRight size={19}/></Link></section>
+      <section className="container marketing-section final-cta"><div><h2>Explore a live factory demo</h2><p>Inspect machines, follow live events, and simulate a fault from the dashboard.</p></div><Link className="button primary large" href="/auth/login" prefetch>Sign in <ArrowRight size={19}/></Link></section>
     </main>
     <footer className="landing-footer"><div className="container"><Brand/><span>Final-year engineering project 2026–2027</span><a href="#main">Back to top ↑</a></div></footer>
   </>

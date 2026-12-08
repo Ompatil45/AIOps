@@ -177,3 +177,36 @@ test('work orders persist and alert rules can be created, edited, and deleted', 
     .click()
   await expect(ruleRow).toHaveCount(0)
 })
+
+test('all sensor readings are available with selectable history and thresholds', async ({
+  page,
+}) => {
+  await page.goto('/auth/login')
+  await signIn(page)
+  await page.locator('a.machine-card[href$="press-04"]').click()
+  const sensors = page.getByRole('group', { name: 'Select a sensor chart' })
+  await expect(sensors.getByRole('button')).toHaveCount(7)
+  const proximity = sensors.getByRole('button', { name: /^Proximity/ })
+  await expect(proximity).toContainText(/\d+\.\d+ mm/)
+  await expect(proximity).toContainText('Min 8.0 mm')
+  await proximity.click()
+  await page.getByRole('button', { name: '7d', exact: false }).click()
+  await expect(
+    page.getByRole('img', { name: /Proximity history in mm/ }),
+  ).toBeVisible()
+
+  const nav = page.getByRole('navigation', { name: 'Dashboard navigation' })
+  await nav.getByRole('link', { name: 'Settings', exact: true }).click()
+  await expect(page.getByLabel('Pressure (kPa)', { exact: true })).toHaveValue(
+    '520',
+  )
+  await nav.getByRole('link', { name: 'Alerts & Notifications' }).click()
+  await page.getByRole('button', { name: 'New alert rule' }).click()
+  const dialog = page.getByRole('dialog', { name: 'New alert rule' })
+  await dialog
+    .getByLabel('Metric', { exact: true })
+    .selectOption('proximity_mm')
+  await expect(
+    dialog.getByText('Triggers at or below this distance.'),
+  ).toBeVisible()
+})

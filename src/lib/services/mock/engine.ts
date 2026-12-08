@@ -2,11 +2,16 @@ import { z } from 'zod'
 import { ApiError, validate } from '@/lib/errors'
 import { iso, metricInfo } from '@/lib/format'
 import {
+  crossesThreshold,
+  defaultThresholds,
+  isMinimumThreshold,
+} from '@/lib/sensors'
+import {
   alertSchema,
   anomalySchema,
   incidentSchema,
   logSchema,
-  requiredMetrics,
+  metricNames,
   ruleInputSchema,
   ruleSchema,
   settingsSchema,
@@ -22,6 +27,7 @@ import type {
   LiveEvent,
   Log,
   Machine,
+  Metric,
   Prediction,
   Range,
   RuleInput,
@@ -79,10 +85,10 @@ const defaultSettings: Settings = {
   simulate_error: false,
   provider: 'none',
   units: 'metric',
-  thresholds: { temperature_c: 82, vibration_rms_mm_s: 4.5, current_a: 25 },
+  thresholds: defaultThresholds,
   critical_toasts: true,
 }
-const defaultRules: AlertRule[] = requiredMetrics.map((metric) => ({
+const defaultRules: AlertRule[] = metricNames.map((metric) => ({
   id: `rule-${metric}`,
   name: `${metricInfo[metric].label} threshold`,
   metric,
@@ -92,6 +98,7 @@ const defaultRules: AlertRule[] = requiredMetrics.map((metric) => ({
 }))
 const stateSchema = z.object({
   settings: settingsSchema,
+  sensorRulesVersion: z.literal(1).optional(),
   rules: z.array(ruleSchema),
   orders: z.array(workOrderSchema),
   alerts: z.array(alertSchema),
@@ -175,6 +182,18 @@ export class DemoEngine {
       incidents: [],
       evidenceLogs: [],
     }
+    if (saved && !saved.sensorRulesVersion) {
+      this.state.rules = [
+        ...saved.rules,
+        ...defaultRules.filter(
+          (rule) =>
+            !['temperature_c', 'vibration_rms_mm_s', 'current_a'].includes(
+              rule.metric,
+            ) && !saved.rules.some((existing) => existing.id === rule.id),
+        ),
+      ]
+      this.persist()
+    }
     if (saved?.incidents.length) {
       this.now = Math.max(
         this.now,
@@ -231,7 +250,7 @@ export class DemoEngine {
   }
 
   private persist() {
-    write(storeKey, this.state)
+    write(storeKey, { ...this.state, sensorRulesVersion: 1 })
   }
   private findAsset(id: string) {
     const asset = this.assets.find((item) => item.id === id)
@@ -259,7 +278,7 @@ export class DemoEngine {
     index: number,
     time: number,
     fault?: Fault,
-  ): Telemetry {
+  ): Telemetry & { metrics: Record<Metric, number> } {
     const epoch = Math.floor(time / second)
     const noise = random(epoch + index * 8191) - 0.5
     const shift = (Math.sin((time / day) * Math.PI * 6 + index * 0.28) + 1) / 2
@@ -270,27 +289,29 @@ export class DemoEngine {
       2
     const rareSpike =
       random(Math.floor(time / 20_000) + index * 523) > 0.994 ? 1 : 0
-    const metrics: Telemetry['metrics'] = {
+    const metrics: Record<Metric, number> = {
       temperature_c: 53 + index * 1.3 + thermal * 14 + noise + rareSpike * 4,
       vibration_rms_mm_s:
         1.1 + index * 0.06 + load * 1.4 + noise * 0.3 + rareSpike * 1.5,
       current_a: 9 + (index % 4) * 1.8 + load * 6 + noise * 0.8,
-      acoustic_db: index % 3 === 0 ? rounded(61 + load * 15 + noise * 2) : null,
-      pressure_kpa:
-        index % 4 === 0 ? rounded(380 + load * 70 + noise * 8) : null,
-      proximity_mm: index % 4 === 3 ? rounded(18 + noise * 0.7) : null,
-      strain_ue: index % 4 === 0 ? rounded(90 + load * 40) : null,
+      acoustic_db: 59 + (index % 4) * 1.4 + load * 15 + noise * 2,
+      pressure_kpa: 345 + (index % 4) * 10 + load * 90 + noise * 8,
+      proximity_mm: 19 + (index % 4) * 1.5 - load * 2.5 + noise * 0.9,
+      strain_ue: 82 + (index % 4) * 6 + load * 55 + noise * 5,
     }
     const amplitude = this.profile(fault, time)
     if (fault && amplitude > 0) {
       const spec = scenarios[fault.kind]
-      metrics[spec.metric] += spec.magnitude * amplitude
+      metrics[spec.metric] = Math.max(
+        0,
+        metrics[spec.metric] + spec.magnitude * amplitude,
+      )
       if (fault.kind === 'sensor_fault' && amplitude > 0.95)
         metrics.temperature_c = 143
     }
-    requiredMetrics.forEach((metric) => {
+    for (const metric of metricNames) {
       metrics[metric] = rounded(metrics[metric])
-    })
+    }
     return {
       machine_id: asset.id,
       edge_id: asset.edge_id,
@@ -465,18 +486,30 @@ export class DemoEngine {
     detectAnomalies: boolean,
   ) {
     const ts = frame.ts
-    for (const metric of detectAnomalies ? requiredMetrics : []) {
-      const values = prior.slice(-30).map((item) => item.metrics[metric])
+    const window = detectAnomalies ? prior.slice(-30) : []
+    for (const metric of detectAnomalies ? metricNames : []) {
+      const value = frame.metrics[metric]
+      if (value === null) continue
+      const values = window
+        .map((item) => item.metrics[metric])
+        .filter((reading) => reading !== null)
       if (values.length < 12) continue
       const mean = values.reduce((sum, v) => sum + v, 0) / values.length
       const variance =
         values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / values.length
-      const value = frame.metrics[metric]
       const key = `anomaly:${frame.machine_id}:${metric}`
       if (
         (this.cooldowns.get(key) ?? 0) <= this.now &&
-        (value >= this.state.settings.thresholds[metric] ||
-          (value - mean) / Math.max(Math.sqrt(variance), 0.45) > 4.8)
+        (crossesThreshold(
+          metric,
+          value,
+          this.state.settings.thresholds[metric],
+        ) ||
+          (isMinimumThreshold(metric) ? mean - value : value - mean) >
+            Math.max(
+              Math.sqrt(variance) * 4.8,
+              this.state.settings.thresholds[metric] * 0.06,
+            ))
       ) {
         this.cooldowns.set(key, this.now + 120_000)
         const anomaly: Anomaly = {
@@ -484,7 +517,7 @@ export class DemoEngine {
           machine_id: frame.machine_id,
           ts,
           metric,
-          title: `${metricInfo[metric].label} above expected range`,
+          title: `${metricInfo[metric].label} ${isMinimumThreshold(metric) ? 'below' : 'above'} expected range`,
           value,
           severity: 'warning',
           status: 'open',
@@ -498,7 +531,11 @@ export class DemoEngine {
       const key = `rule:${frame.machine_id}:${rule.id}`
       if (
         !rule.enabled ||
-        frame.metrics[rule.metric] < rule.threshold ||
+        !crossesThreshold(
+          rule.metric,
+          frame.metrics[rule.metric],
+          rule.threshold,
+        ) ||
         (this.cooldowns.get(key) ?? 0) > this.now
       )
         continue
@@ -642,11 +679,15 @@ export class DemoEngine {
     const risk = this.risk(id)
     const fault = this.faults.get(id)
     const thresholds = this.state.settings.thresholds
-    const metricPenalty = requiredMetrics.reduce(
-      (sum, metric) =>
-        sum + Math.max(0, last.metrics[metric] / thresholds[metric] - 0.75) * 9,
-      0,
-    )
+    const metricPenalty = metricNames.reduce((sum, metric) => {
+      const value = last.metrics[metric]
+      const threshold = thresholds[metric]
+      if (value === null || !crossesThreshold(metric, value, threshold))
+        return sum
+      return (
+        sum + Math.min(18, (Math.abs(value - threshold) / threshold) * 24 + 3)
+      )
+    }, 0)
     return {
       ...asset,
       last,

@@ -9,11 +9,11 @@ import { queries, useScope } from '@/hooks/use-plant'
 import { dateTime, label, metricInfo } from '@/lib/format'
 import { scenarioLabels } from '@/lib/project'
 import { services, isDemo } from '@/lib/services'
-import { requiredMetrics } from '@/lib/schemas'
+import { metricNames } from '@/lib/sensors'
 import { useUi } from '@/store/ui'
 import type { Incident, Scenario, Settings } from '@/types'
 import { QueryView, useAction } from './common'
-import { ChangePassword } from './shell'
+import { ChangePassword } from '@/components/auth/change-password'
 
 const hopIcons = [Cpu, Radio, Router, Database, Activity, Monitor]
 const settingsKeys = ['settings', 'system', 'machines', 'predictions', 'alerts', 'logs', 'telemetry']
@@ -87,7 +87,7 @@ function SettingsForm({ settings }: { settings: Settings }) {
         {!isDemo && <button type="button" className="button secondary" disabled={!apiKey.trim() || saveKey.isPending} onClick={() => saveKey.mutate(apiKey.trim())}>Save provider key</button>}
         {saveKey.isError && <ErrorState error={saveKey.error}/>}
       </div></Panel>
-      <Panel title="Sensor thresholds" subtitle="Used for demo anomaly detection and machine charts."><div className="form-stack">{requiredMetrics.map((metric) => <div className="field" key={metric}><label htmlFor={metric}>{metricInfo[metric].label} ({metricInfo[metric].unit})</label><input id={metric} type="number" min="0.01" step="any" required value={Number.isNaN(values.thresholds[metric]) ? '' : values.thresholds[metric]} onChange={(event) => setValues({ ...values, thresholds: { ...values.thresholds, [metric]: event.target.valueAsNumber } })}/></div>)}</div></Panel>
+      <Panel title="Sensor thresholds" subtitle="Used for demo anomaly detection and machine charts. Proximity uses a minimum clearance."><div className="form-stack">{metricNames.map((metric) => <div className="field" key={metric}><label htmlFor={metric}>{metricInfo[metric].label} ({metricInfo[metric].unit})</label><input id={metric} type="number" min="0.01" step="any" required value={Number.isNaN(values.thresholds[metric]) ? '' : values.thresholds[metric]} onChange={(event) => setValues({ ...values, thresholds: { ...values.thresholds, [metric]: event.target.valueAsNumber } })}/></div>)}</div></Panel>
       <Panel title="Display"><div className="form-stack"><div className="field"><label htmlFor="units">Units</label><select id="units" value={values.units} onChange={(event) => setValues({ ...values, units: event.target.value as Settings['units'] })}><option value="metric">Metric</option><option value="imperial">Imperial</option></select></div><div className="setting-row"><span>Theme · {label(theme)}</span><ThemeToggle/></div></div></Panel>
     </div>
     {save.isError && <ErrorState error={save.error}/>}

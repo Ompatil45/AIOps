@@ -2,7 +2,6 @@ import type { infer as Infer } from 'zod'
 import type * as s from '@/lib/schemas'
 
 export type Metric = typeof s.metricNames[number]
-export type RequiredMetric = typeof s.requiredMetrics[number]
 export type Range = Infer<typeof s.rangeSchema>
 export type Severity = Infer<typeof s.severitySchema>
 export type Status = Infer<typeof s.statusSchema>

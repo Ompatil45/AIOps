@@ -10,8 +10,10 @@ export const metricInfo: Record<Metric, { label: string; unit: string; color: st
   strain_ue: { label: 'Strain', unit: 'µε', color: 'var(--brand)', digits: 1 },
 }
 export const iso = (ms = Date.now()) => new Date(ms).toISOString()
-export const clock = (ts: string) => new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(new Date(ts))
-export const dateTime = (ts: string) => new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(ts))
+const clockFormatter = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+const dateTimeFormatter = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+export const clock = (ts: string) => clockFormatter.format(new Date(ts))
+export const dateTime = (ts: string) => dateTimeFormatter.format(new Date(ts))
 export const percent = (ratio: number) => `${Math.round(ratio * 100)}%`
 export const label = (value: string) => value.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase())
 export function convertMetric(metric: Metric, value: number, units: Settings['units'] = 'metric') {

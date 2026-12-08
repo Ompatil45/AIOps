@@ -7,14 +7,15 @@ import { useUi } from '@/store/ui'
 import type { LiveEvent, Range, Settings } from '@/types'
 
 const keysByEvent: Record<LiveEvent['type'], string[]> = {
-  telemetry: ['machines', 'machine', 'telemetry', 'predictions', 'system'],
+  telemetry: ['machines', 'machine', 'predictions', 'system', 'telemetry'],
+
   logs: ['logs'], anomalies: ['anomalies'], incidents: ['incidents', 'incident'], alerts: ['alerts'], heartbeat: [],
 }
 export const queries = {
   session: { queryKey: ['session'], queryFn: () => services.auth.me(), retry: false },
   machines: { queryKey: ['machines'], queryFn: () => services.machines.list() },
   machine: (id: string) => ({ queryKey: ['machine', id], queryFn: () => services.machines.get(id) }),
-  telemetry: (id: string, range: Range) => ({ queryKey: ['telemetry', id, range], queryFn: () => services.telemetry.history(id, range) }),
+  telemetry: (id: string, range: Range) => ({ queryKey: ['telemetry', id, range], queryFn: () => services.telemetry.history(id, range), refetchInterval: range === 'live' ? undefined : 15_000 }),
   logs: { queryKey: ['logs'], queryFn: () => services.logs.list() },
   anomalies: { queryKey: ['anomalies'], queryFn: () => services.anomalies.list() },
   incidents: { queryKey: ['incidents'], queryFn: () => services.incidents.list() },
@@ -44,7 +45,9 @@ export function usePlantStream(enabled = true, showAlerts = false) {
         const keys = new Set(pending)
         pending.clear()
         timer = undefined
-        void client.invalidateQueries({ predicate: ({ queryKey }) => typeof queryKey[0] === 'string' && keys.has(queryKey[0]) })
+        void client.invalidateQueries({
+          predicate: ({ queryKey }) => typeof queryKey[0] === 'string' && keys.has(queryKey[0]) && (queryKey[0] !== 'telemetry' || queryKey[2] === 'live'),
+        }, { cancelRefetch: false })
       }, 650)
     }, setOnline)
     return () => { clearTimeout(timer); stop() }

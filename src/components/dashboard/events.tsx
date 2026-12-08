@@ -5,12 +5,16 @@ import { useQuery } from '@tanstack/react-query'
 import { Pause, Play, Search } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'
 import { Badge, Empty, ErrorState, PageHead, Panel } from '@/components/ui/primitives'
-import { Histogram } from '@/components/charts/charts'
+import dynamic from 'next/dynamic'
 import { queries, useScope } from '@/hooks/use-plant'
-import { clock, dateTime, label, metricInfo } from '@/lib/format'
+import { clock, convertMetric, dateTime, label, metricInfo, metricUnit } from '@/lib/format'
 import type { Log, Status } from '@/types'
 import { services } from '@/lib/services'
 import { EngineBadge, MachineLink, QueryView, levelTone, severityTone, statusTone, useAction } from './common'
+
+const Histogram = dynamic(() => import('@/components/charts/charts').then((module) => module.Histogram), {
+  loading: () => <div className="histogram skeleton" role="status" aria-label="Loading histogram" />,
+})
 
 const levels = ['DEBUG', 'INFO', 'WARN', 'ERROR']
 export function LogsPage() {
@@ -44,6 +48,8 @@ export function LogsPage() {
 
 export function AnomaliesPage() {
   const query = useQuery(queries.anomalies)
+  const { data: settings } = useQuery(queries.settings)
+  const units = settings?.units ?? 'metric'
   const { machines, matches } = useScope()
   const [filter, setFilter] = useState('')
   const change = useAction(({ id, status }: { id: string; status: Status }) => services.anomalies.setStatus(id, status), ['anomalies'], 'Anomaly updated')
@@ -53,7 +59,7 @@ export function AnomaliesPage() {
       {change.isError && <ErrorState error={change.error}/>}
       <QueryView query={query}>{() => {
         const shown = recent.filter((item) => !filter || item.status === filter)
-        return shown.length ? <div className="table-scroll"><table><caption className="sr-only">Detected anomalies</caption><thead><tr><th>Signal</th><th>Machine</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead><tbody>{shown.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{metricInfo[item.metric].label} · {item.value.toFixed(metricInfo[item.metric].digits)} {metricInfo[item.metric].unit}</small></td><td><MachineLink id={item.machine_id} machines={machines}/></td><td><Badge tone={severityTone[item.severity]}>{label(item.severity)}</Badge></td><td><Badge tone={statusTone[item.status]}>{label(item.status)}</Badge></td><td>{item.status !== 'resolved' && <button disabled={change.isPending} className="text-action" onClick={() => change.mutate({ id: item.id, status: item.status === 'open' ? 'acknowledged' : 'resolved' })}>{item.status === 'open' ? 'Acknowledge' : 'Resolve'}</button>}</td></tr>)}</tbody></table></div> : <Empty title="No anomalies in this view"/>
+        return shown.length ? <div className="table-scroll"><table><caption className="sr-only">Detected anomalies</caption><thead><tr><th>Signal</th><th>Machine</th><th>Severity</th><th>Status</th><th>Action</th></tr></thead><tbody>{shown.map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>{metricInfo[item.metric].label} · {convertMetric(item.metric, item.value, units).toFixed(metricInfo[item.metric].digits)} {metricUnit(item.metric, units)}</small></td><td><MachineLink id={item.machine_id} machines={machines}/></td><td><Badge tone={severityTone[item.severity]}>{label(item.severity)}</Badge></td><td><Badge tone={statusTone[item.status]}>{label(item.status)}</Badge></td><td>{item.status !== 'resolved' && <button disabled={change.isPending} className="text-action" onClick={() => change.mutate({ id: item.id, status: item.status === 'open' ? 'acknowledged' : 'resolved' })}>{item.status === 'open' ? 'Acknowledge' : 'Resolve'}</button>}</td></tr>)}</tbody></table></div> : <Empty title="No anomalies in this view"/>
       }}</QueryView>
     </Panel><Panel title="Detection timeline" subtitle="Most recent signals"><QueryView query={query}>{() => recent.length ? <ol className="timeline simple">{recent.slice(0, 8).map((item) => <li key={item.id}><div><time>{dateTime(item.ts)}</time><Badge tone={severityTone[item.severity]}>{label(item.severity)}</Badge></div><strong>{item.title}</strong><MachineLink id={item.machine_id} machines={machines}/></li>)}</ol> : <Empty title="No detections yet"/>}</QueryView><EngineBadge engine="rule_based"/></Panel></div>
   </>

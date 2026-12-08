@@ -5,12 +5,16 @@ import { useQuery } from '@tanstack/react-query'
 import { ClipboardList, Plus } from 'lucide-react'
 import { Badge, Empty, ErrorState, PageHead, Panel } from '@/components/ui/primitives'
 import { Dialog } from '@/components/ui/dialog'
-import { RiskChart } from '@/components/charts/charts'
+import dynamic from 'next/dynamic'
 import { queries, useScope } from '@/hooks/use-plant'
 import { dateTime, label, percent } from '@/lib/format'
 import { services } from '@/lib/services'
 import type { Machine, WorkOrderInput } from '@/types'
 import { EngineBadge, MachineLink, QueryView, useAction } from './common'
+
+const RiskChart = dynamic(() => import('@/components/charts/charts').then((module) => module.RiskChart), {
+  loading: () => <div className="chart skeleton" role="status" aria-label="Loading risk chart" />,
+})
 
 export function MaintenancePage() {
   const predictions = useQuery(queries.predictions)

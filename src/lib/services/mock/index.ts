@@ -3,12 +3,12 @@ import { rangeSchema, scenarioSchema } from '@/lib/schemas'
 import type { Services } from '../contracts'
 import { mockAuth } from './auth'
 import { DemoEngine } from './engine'
-import { delay } from './storage'
+import { requireConnection } from './storage'
 
 let engine: DemoEngine | undefined
 function demo() { return engine ??= new DemoEngine() }
 async function run<T>(fn: (source: DemoEngine) => T, allowError = true) {
-  await delay()
+  requireConnection()
   const source = demo()
   if (allowError) source.checkError()
   return fn(source)

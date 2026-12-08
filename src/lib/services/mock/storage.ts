@@ -22,12 +22,15 @@ export function write(
 ) {
   window[storage].setItem(key, JSON.stringify(value))
 }
-export async function delay() {
+export function requireConnection() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false)
     throw new ApiError('OFFLINE')
+}
+
+export async function delay() {
+  requireConnection()
   const duration =
     process.env.NODE_ENV === 'test' ? 0 : 150 + Math.random() * 450
   await new Promise((resolve) => setTimeout(resolve, duration))
-  if (typeof navigator !== 'undefined' && navigator.onLine === false)
-    throw new ApiError('OFFLINE')
+  requireConnection()
 }

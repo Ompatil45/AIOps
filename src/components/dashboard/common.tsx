@@ -5,7 +5,7 @@ import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/reac
 import { ArrowUpRight, Cpu } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Badge, Empty, ErrorState, Loading } from '@/components/ui/primitives'
-import { Sparkline } from '@/components/charts/charts'
+import { Sparkline } from '@/components/charts/sparkline'
 import { clock, convertMetric, label, metricInfo, metricUnit } from '@/lib/format'
 import { errorMessage } from '@/lib/errors'
 import { useUi } from '@/store/ui'
