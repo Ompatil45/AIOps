@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
@@ -78,15 +78,32 @@ function DashboardFrame({ children, user }: { children: ReactNode; user: User })
   const [modal, setModal] = useState<'profile' | 'password' | null>(null)
   const [drawer, setDrawer] = useState(false)
   const [search, setSearch] = useState('')
+  const sidebarToggle = useRef<HTMLButtonElement>(null)
+  const sidebarClose = useRef<HTMLButtonElement>(null)
+  const initials = user.name.split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join('')
+  useEffect(() => {
+    if (drawer) sidebarClose.current?.focus()
+  }, [drawer])
+  function closeDrawer() {
+    setDrawer(false)
+    sidebarToggle.current?.focus()
+  }
   const logout = useMutation({ mutationFn: () => services.auth.logout(), onSuccess: () => {
     queryClient.removeQueries({ predicate: ({ queryKey }) => queryKey[0] !== 'session' })
     window.location.replace('/auth/login')
   }, onError: (error) => useUi.getState().notify(errorMessage(error), 'critical') })
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => { if (event.key === 'Escape') { setPanel(null); setDrawer(false) } }
+    const listener = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setPanel(null)
+      if (drawer) {
+        setDrawer(false)
+        sidebarToggle.current?.focus()
+      }
+    }
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
-  }, [])
+  }, [drawer])
   const current = nav.find((item) => pathname === item.path || (item.path !== '/dashboard' && pathname.startsWith(item.path + '/')))
   const plants = [...new Set(machines.map((machine) => machine.plant))].sort()
   const lines = [...new Set(machines.filter((machine) => !plant || machine.plant === plant).map((machine) => machine.line))].sort()
@@ -98,15 +115,15 @@ function DashboardFrame({ children, user }: { children: ReactNode; user: User })
   ].slice(0, 8) : []
   const source = settings?.mode === 'mqtt' ? system?.connection === 'connected' && online ? 'MQTT connected' : 'Disconnected' : settings?.paused ? 'Demo paused' : online ? 'Demo data' : 'Disconnected'
   return <div className="dashboard-shell">
-    {drawer && <button type="button" className="sidebar-scrim" aria-label="Close sidebar" onClick={() => setDrawer(false)}/>}
-    <aside className={'sidebar ' + (drawer ? 'open' : '')}>
-      <div className="sidebar-brand"><Brand/><button className="icon-button close-sidebar" type="button" aria-label="Close navigation" onClick={() => setDrawer(false)}><X size={19}/></button></div>
+    {drawer && <button type="button" className="sidebar-scrim" aria-label="Close sidebar" onClick={closeDrawer}/>}
+    <aside id="dashboard-sidebar" className={'sidebar ' + (drawer ? 'open' : '')}>
+      <div className="sidebar-brand"><Brand/><button className="icon-button close-sidebar" type="button" aria-label="Close navigation" ref={sidebarClose} onClick={closeDrawer}><X size={19}/></button></div>
       <nav aria-label="Dashboard navigation"><span className="sidebar-label">Monitor</span>{nav.map(({ path, name, icon: Icon }, i) => <div key={path}>{i === 5 && <span className="sidebar-label">Operations</span>}{i === 8 && <span className="sidebar-label">Workspace</span>}<Link href={path} onClick={() => setDrawer(false)} aria-current={current?.path === path ? 'page' : undefined} className={current?.path === path ? 'active' : ''}><Icon size={18}/>{name}</Link></div>)}</nav>
       <div className="sidebar-footer"><span className="status-dot"/><div><strong>Operations workspace</strong><span>Factory monitoring</span></div></div>
     </aside>
     <div className="workspace">
       <header className="topbar">
-        <div className="topbar-location"><button type="button" className="icon-button mobile-sidebar" aria-label="Open dashboard navigation" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}><Menu size={20}/></button><span>Operations</span><ChevronRight size={14}/><strong>{current?.name ?? 'Dashboard'}</strong></div>
+        <div className="topbar-location"><button type="button" className="icon-button mobile-sidebar" aria-label="Open dashboard navigation" aria-controls="dashboard-sidebar" ref={sidebarToggle} aria-expanded={drawer} onClick={() => setDrawer(!drawer)}><Menu size={20}/></button><span>Operations</span><ChevronRight size={14}/><strong>{current?.name ?? 'Dashboard'}</strong></div>
         <div className="topbar-actions">
           <div className="scope-controls">
             <select aria-label="Plant" value={plant} onChange={(event) => setPlant(event.target.value)}><option value="">All plants</option>{plants.map((item) => <option key={item}>{item}</option>)}</select>
@@ -125,7 +142,7 @@ function DashboardFrame({ children, user }: { children: ReactNode; user: User })
             {panel === 'alerts' && <div className="popover notifications"><strong>Notifications</strong>{openAlerts.length ? openAlerts.slice(0, 4).map((alert) => <Link href={alert.incident_id ? '/dashboard/incidents/' + alert.incident_id : '/dashboard/alerts'} key={alert.id} onClick={() => setPanel(null)}><span>{alert.title}</span><small>{alert.machine_id} · {dateTime(alert.ts)}</small></Link>) : <Empty title="No open alerts"/>}<Link href="/dashboard/alerts" onClick={() => setPanel(null)}>View alert history</Link></div>}
           </div>
           <div className="popover-root">
-            <button type="button" className="account-button" aria-label="Owner account" aria-expanded={panel === 'account'} onClick={() => setPanel(panel === 'account' ? null : 'account')}><span className="avatar">{user.name.split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join('')}</span><ChevronDown size={14}/></button>
+            <button type="button" className="account-button" aria-label={initials + ' · Owner account'} aria-expanded={panel === 'account'} onClick={() => setPanel(panel === 'account' ? null : 'account')}><span className="avatar">{initials}</span><ChevronDown size={14}/></button>
             {panel === 'account' && <div className="popover account-popover"><strong>{user.name}</strong><small>{user.email}</small><button onClick={() => { setPanel(null); setModal('profile') }}><UserRound size={16}/> Profile</button><button onClick={() => { setPanel(null); setModal('password') }}><Settings2 size={16}/> Change password</button><button disabled={logout.isPending} onClick={() => logout.mutate()}><LogOut size={16}/> Sign out</button></div>}
           </div>
         </div>

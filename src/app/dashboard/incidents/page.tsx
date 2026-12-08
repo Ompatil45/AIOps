@@ -1,2 +1,4 @@
 import { IncidentsPage } from '@/components/dashboard/incidents'
-export default function Page() { return <IncidentsPage/> }
+export default function Page() {
+  return <IncidentsPage />
+}

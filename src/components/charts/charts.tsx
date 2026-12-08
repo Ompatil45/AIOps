@@ -9,7 +9,7 @@ const tooltip = { background: 'var(--surface)', border: '1px solid var(--line)',
 export function Sparkline({ values, color = 'var(--brand)' }: { values: number[]; color?: string }) {
   const id = useId()
   return <div className="sparkline" aria-hidden="true"><ResponsiveContainer width="100%" height="100%" minWidth={0}>
-    <AreaChart data={values.map((value) => ({ value }))}>
+    <AreaChart accessibilityLayer={false} data={values.map((value) => ({ value }))}>
       <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={color} stopOpacity={0.27}/><stop offset="100%" stopColor={color} stopOpacity={0}/></linearGradient></defs>
       <YAxis domain={['dataMin - 0.1', 'dataMax + 0.1']} hide/>
       <Area type="monotone" dataKey="value" stroke={color} strokeWidth={1.5} fill={'url(#' + id + ')'} isAnimationActive={false}/>
