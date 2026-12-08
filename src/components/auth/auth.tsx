@@ -1,7 +1,7 @@
 'use client'
 
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { LocalLink as Link } from '@/components/ui/local-link'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -19,10 +19,8 @@ import { demoCredentials } from '@/lib/services/mock/auth'
 import { read, write } from '@/lib/services/mock/storage'
 import { useUi } from '@/store/ui'
 import type { AuthSession } from '@/types'
+import { navigateLocally, parseAuthStep, type AuthStep } from '@/lib/routes'
 
-const steps = ['login', 'signup', 'forgot-password', 'verify-code', 'reset-password', 'verify-email'] as const
-export type AuthStep = typeof steps[number]
-export const authStepSchema = z.enum(steps)
 const flowKey = 'aiops:access-flow'
 const flowSchema = z.object({ email: z.string(), challenge: challengeSchema.optional(), verified: verifiedSchema.optional() })
 type Flow = z.infer<typeof flowSchema>
@@ -44,23 +42,27 @@ function nextDestination(next: string) {
 }
 
 export function AuthFrame({ children }: { children: ReactNode }) {
-  return <div className="auth-frame"><header><Brand/><ThemeToggle/></header><main id="main" className="auth-grid">
+  return <div className="auth-frame"><header><Brand/><ThemeToggle/></header><main id="main" className="auth-grid" tabIndex={-1}>
     <aside className="auth-aside"><div className="hero-kicker"><Radio size={15}/> Unified plant operations</div><div className="auth-aside-copy"><Factory size={41} strokeWidth={1.4}/><h2>Stay close to the factory floor.</h2><p>Follow live telemetry, diagnose incidents, and plan maintenance from the same workspace.</p></div><p className="auth-aside-footer"><Activity size={16}/> UnifiedAIOps</p></aside>
     <section className="auth-stage">{children}</section>
   </main></div>
 }
 
-export function AuthPage({ step, next, reason }: { step: AuthStep; next: string; reason: string }) {
+export function AuthPage() {
   const router = useRouter()
+  const pathname = usePathname()
+  const search = useSearchParams()
+  const step = parseAuthStep(pathname.split('/')[2]) ?? 'login'
+  const next = search.get('next') ?? ''
+  const reason = search.get('reason') ?? ''
   const session = useQuery(queries.session)
   useEffect(() => {
     if (session.data) router.replace(nextDestination(next))
   }, [next, router, session.data])
-  return <AuthFrame>{session.isPending || session.data ? <Loading label="Checking session"/> : session.isError ? <ErrorState error={session.error} retry={() => void session.refetch()}/> : <AuthForm key={step} step={step} next={next} reason={reason}/>}</AuthFrame>
+  return <AuthFrame>{session.isPending || session.data ? <Loading label="Checking session"/> : session.isError ? <ErrorState error={session.error} retry={() => void session.refetch()}/> : <AuthForm key={step} step={step} reason={reason}/>}</AuthFrame>
 }
 
-function AuthForm({ step, next, reason }: { step: AuthStep; next: string; reason: string }) {
-  const router = useRouter()
+function AuthForm({ step, reason }: { step: AuthStep; reason: string }) {
   const queryClient = useQueryClient()
   const notify = useUi((state) => state.notify)
   const [flow, setFlow] = useState<Flow>(() => read(flowKey, flowSchema, 'sessionStorage') ?? { email: '' })
@@ -94,16 +96,15 @@ function AuthForm({ step, next, reason }: { step: AuthStep; next: string; reason
     if (!success) return
     const timer = setTimeout(() => {
       notify('Password updated. Sign in with your new password.')
-      router.replace('/auth/login')
+      navigateLocally('/auth/login', true)
     }, 1100)
     return () => clearTimeout(timer)
-  }, [notify, router, success])
+  }, [notify, success])
 
   function setAccessFlow(value: Flow) { write(flowKey, value, 'sessionStorage'); setFlow(value) }
   function signedIn(session: AuthSession) {
     sessionStorage.removeItem(flowKey)
     queryClient.setQueryData(queries.session.queryKey, session)
-    router.replace(nextDestination(next))
   }
   function report(error: unknown) {
     setError(error)
@@ -123,20 +124,20 @@ function AuthForm({ step, next, reason }: { step: AuthStep; next: string; reason
         case 'signup': {
           const result = await services.auth.signup(values)
           if ('session' in result) signedIn(result.session)
-          else { setAccessFlow({ email: result.email, challenge: result.challenge }); router.push('/auth/verify-email') }
+          else { setAccessFlow({ email: result.email, challenge: result.challenge }); navigateLocally('/auth/verify-email') }
           break
         }
         case 'forgot-password': {
           const email = values.email.trim().toLowerCase()
           const challenge = await services.auth.forgot(email)
           setAccessFlow({ email, challenge })
-          router.push('/auth/verify-code')
+          navigateLocally('/auth/verify-code')
           break
         }
         case 'verify-code': {
           const verified = await services.auth.verify(values)
           setAccessFlow({ ...flow, verified })
-          router.push('/auth/reset-password')
+          navigateLocally('/auth/reset-password')
           break
         }
         case 'verify-email': signedIn(await services.auth.verifyEmail(values)); break
@@ -171,7 +172,7 @@ function AuthForm({ step, next, reason }: { step: AuthStep; next: string; reason
   return <div className="auth-card">
     <Link className="back-link" href={step === 'login' ? '/' : '/auth/login'}><ArrowLeft size={15}/> {step === 'login' ? 'Back to home' : 'Back to sign in'}</Link>
     <div className="auth-symbol">{verify || step === 'forgot-password' ? <Mail size={23}/> : <LockKeyhole size={23}/>}</div>
-    <h1>{title}</h1><p>{description}</p>
+    <h1>{title}</h1><p>{description}</p><span className="sr-only" role="status">{title}</span>
     {step === 'login' && reason === 'expired' && <div className="notice" role="status">Your session ended. Sign in to continue.</div>}
     {hint && step === 'login' && <div className="demo-hint"><div><strong>Demo credentials</strong><code>{demoCredentials.email} · {demoCredentials.password}</code><button className="text-action" type="button" onClick={() => { setValue('email', demoCredentials.email); setValue('password', demoCredentials.password) }}>Use demo credentials</button></div><button type="button" className="icon-button" aria-label="Dismiss demo credentials" onClick={() => setHint(false)}><X size={16}/></button></div>}
     {error !== null && <ErrorState error={error}/>}

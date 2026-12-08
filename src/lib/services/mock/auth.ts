@@ -4,7 +4,7 @@ import { iso } from '@/lib/format'
 import { changePasswordSchema, emailSchema, loginSchema, normalizeEmail, resetSchema, sessionSchema, signupSchema, userSchema, verifySchema } from '@/lib/schemas'
 import type { AuthSession, Challenge, ChangePasswordInput, LoginInput, ResetInput, SignupInput, SignupResult, User, VerifyInput } from '@/types'
 import type { AuthService, EmailSender } from '../contracts'
-import { delay, read, write } from './storage'
+import { requireConnection, read, write } from './storage'
 
 export const demoCredentials = { email: 'owner@demo.local', password: 'Demo@12345' }
 export const requiresEmailVerification = process.env.NEXT_PUBLIC_REQUIRE_EMAIL_VERIFICATION_ON_SIGNUP === 'true'
@@ -125,7 +125,7 @@ function currentSession(): AuthSession | null {
 
 export const mockAuth: AuthService = {
   async login(input: LoginInput) {
-    await delay()
+    requireConnection()
     const { email, password, remember } = validate(loginSchema, input)
     requireBudget('login', 'device', 5)
     const account = read(accountKey, accountSchema)
@@ -139,7 +139,7 @@ export const mockAuth: AuthService = {
     return session(current, remember)
   },
   async signup(input: SignupInput): Promise<SignupResult> {
-    await delay()
+    requireConnection()
     const values = validate(signupSchema, input)
     requireBudget('signup', 'device', 5)
     count('signup', 'device', 15 * minute)
@@ -163,12 +163,12 @@ export const mockAuth: AuthService = {
     return session(current.user, Boolean(read(sessionKey, sessionSchema)))
   },
   async forgot(value: string) {
-    await delay()
+    requireConnection()
     const email = validate(emailSchema, value)
     return issueCode(email, 'reset', email === activeUser().email)
   },
   async verify(input: VerifyInput) {
-    await delay()
+    requireConnection()
     const email = await checkCode(input, 'reset')
     const token = entropy()
     const expires = Date.now() + 5 * minute
@@ -176,7 +176,7 @@ export const mockAuth: AuthService = {
     return { token, expires_at: iso(expires) }
   },
   async reset(token: string, input: ResetInput) {
-    await delay()
+    requireConnection()
     const { password } = validate(resetSchema, input)
     const current = activeUser()
     const key = 'aiops:reset:' + current.email
@@ -189,7 +189,7 @@ export const mockAuth: AuthService = {
     clearSession()
   },
   async verifyEmail(input: VerifyInput) {
-    await delay()
+    requireConnection()
     const pending = read('aiops:pending-owner', accountSchema, 'sessionStorage')
     if (!pending || pending.user.email !== normalizeEmail(input.email)) throw new ApiError('INVALID_CODE')
     const email = await checkCode(input, 'signup')
@@ -199,13 +199,13 @@ export const mockAuth: AuthService = {
     return session(pending.user, false)
   },
   async resendVerification(value: string) {
-    await delay()
+    requireConnection()
     const email = validate(emailSchema, value)
     const pending = read('aiops:pending-owner', accountSchema, 'sessionStorage')
     return issueCode(email, 'signup', pending?.user.email === email)
   },
   async changePassword(input: ChangePasswordInput) {
-    await delay()
+    requireConnection()
     const current = currentSession()
     if (!current) throw new ApiError('SESSION_EXPIRED')
     const values = validate(changePasswordSchema, input)

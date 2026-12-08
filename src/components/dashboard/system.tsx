@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import { LocalLink as Link } from '@/components/ui/local-link'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, ArrowRight, Cable, Cpu, Database, Monitor, Radio, Router, Zap } from 'lucide-react'
 import { Badge, ErrorState, PageHead, Panel, ThemeToggle } from '@/components/ui/primitives'
@@ -13,7 +13,9 @@ import { metricNames } from '@/lib/sensors'
 import { useUi } from '@/store/ui'
 import type { Incident, Scenario, Settings } from '@/types'
 import { QueryView, useAction } from './common'
-import { ChangePassword } from '@/components/auth/change-password'
+import dynamic from 'next/dynamic'
+
+const ChangePassword = dynamic(() => import('@/components/auth/change-password').then((module) => module.ChangePassword))
 
 const hopIcons = [Cpu, Radio, Router, Database, Activity, Monitor]
 const settingsKeys = ['settings', 'system', 'machines', 'predictions', 'alerts', 'logs', 'telemetry']

@@ -15,7 +15,7 @@ Open [http://localhost:3000](http://localhost:3000) and choose **Open dashboard*
 
 The demo uses browser storage for owner changes, alert rules, work orders, settings, and incident evidence. Creating a custom owner replaces the demo owner in that browser. To return to the initial demo, clear site data or open a new browser profile. Browser storage and the route cookie simulate an owner session for the demo. Keep production accounts and real API keys on the backend.
 
-For a local demo without on-demand development compilation, run `npm run build` once and then `npm start`. Use `npm run dev` when editing the app. The development server writes to `.next-dev` and the production build writes to `.next-production`, so their generated files stay separate.
+For a local demo without on-demand development compilation, run `npm run build` once and then `npm start`. Use `npm run dev` when editing the app. The development server writes to `.next-dev` and the production build writes to `.next-production`, so their generated files stay separate. Once the dashboard opens, switching views uses browser navigation with the existing live demo session. URLs remain shareable and can be refreshed directly.
 
 ## Sensor telemetry
 

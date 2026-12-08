@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
+import { LocalLink as Link } from '@/components/ui/local-link'
 import { useQuery } from '@tanstack/react-query'
 import { Bell, Plus } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'

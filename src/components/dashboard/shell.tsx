@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { LocalLink as Link } from '@/components/ui/local-link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -14,6 +14,7 @@ import { dateTime } from '@/lib/format'
 import { useUi } from '@/store/ui'
 import type { Machine, SystemStatus, User } from '@/types'
 import { errorMessage } from '@/lib/errors'
+import { navigateLocally } from '@/lib/routes'
 
 const ChangePassword = dynamic(() => import('@/components/auth/change-password').then((module) => module.ChangePassword), {
   loading: () => <Loading label="Loading password form" />,
@@ -106,6 +107,7 @@ function DashboardFrame({ children, user }: { children: ReactNode; user: User })
       <div className="sidebar-footer"><span className="status-dot"/><div><strong>Operations workspace</strong><span>Factory monitoring</span></div></div>
     </aside>
     <div className="workspace">
+      <span className="sr-only" role="status">{current?.name ?? 'Dashboard'}</span>
       <header className="topbar">
         <div className="topbar-location"><button type="button" className="icon-button mobile-sidebar" aria-label="Open dashboard navigation" aria-controls="dashboard-sidebar" ref={sidebarToggle} aria-expanded={drawer} onClick={() => setDrawer(!drawer)}><Menu size={20}/></button><span>Operations</span><ChevronRight size={14}/><strong>{current?.name ?? 'Dashboard'}</strong></div>
         <div className="topbar-actions">
@@ -115,7 +117,7 @@ function DashboardFrame({ children, user }: { children: ReactNode; user: User })
           </div>
           <div className="popover-root">
             <div className="global-search"><Search size={16}/><input aria-label="Search dashboard" placeholder="Search machines…" value={search} onFocus={() => setPanel('search')} onChange={(event) => { setSearch(event.target.value); setPanel('search') }} onKeyDown={(event) => {
-              if (event.key === 'Enter' && results[0]) { router.push(results[0].href); setPanel(null); setSearch('') }
+              if (event.key === 'Enter' && results[0]) { if (!navigateLocally(results[0].href)) router.push(results[0].href); setPanel(null); setSearch('') }
             }}/></div>
             {panel === 'search' && token && <div className="popover search-popover"><strong>Search results</strong>{results.length ? results.map((item) => <Link key={item.href} href={item.href} onClick={() => { setPanel(null); setSearch('') }}><span>{item.title}</span><small>{item.detail}</small></Link>) : <p>No matching pages or machines.</p>}</div>}
           </div>
@@ -131,7 +133,7 @@ function DashboardFrame({ children, user }: { children: ReactNode; user: User })
           </div>
         </div>
       </header>
-      <main className="dashboard-main" id="main">{children}</main>
+      <main className="dashboard-main" id="main" tabIndex={-1}>{children}</main>
     </div>
     {modal === 'profile' && <Dialog title="Owner profile" close={() => setModal(null)}><dl className="details"><div><dt>Name</dt><dd>{user.name}</dd></div><div><dt>Email</dt><dd>{user.email}</dd></div><div><dt>Role</dt><dd>Owner</dd></div></dl></Dialog>}
     {modal === 'password' && <Dialog title="Change password" close={() => setModal(null)}><ChangePassword close={() => setModal(null)}/></Dialog>}

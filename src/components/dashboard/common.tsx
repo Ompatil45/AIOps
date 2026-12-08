@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { LocalLink as Link } from '@/components/ui/local-link'
 import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { ArrowUpRight, Cpu } from 'lucide-react'
 import type { ReactNode } from 'react'

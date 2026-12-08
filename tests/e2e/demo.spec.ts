@@ -178,6 +178,42 @@ test('work orders persist and alert rules can be created, edited, and deleted', 
   await expect(ruleRow).toHaveCount(0)
 })
 
+test('switches views without a route request and keeps browser history and deep links', async ({ page }) => {
+  await page.goto('/auth/login')
+  const routeRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    const appRoute = url.pathname.startsWith('/dashboard') || url.pathname.startsWith('/auth/')
+    if (appRoute && (url.searchParams.has('_rsc') || request.resourceType() === 'document')) {
+      routeRequests.push(url.pathname)
+    }
+  })
+
+  await page.getByRole('link', { name: 'Forgot password?' }).click()
+  await expect(page.getByRole('heading', { name: 'Forgot password', exact: true })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to sign in' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible()
+  expect(routeRequests).toEqual([])
+
+  await signIn(page)
+  await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
+  routeRequests.length = 0
+  const menu = page.getByRole('navigation', { name: 'Dashboard navigation' })
+  await menu.getByRole('link', { name: 'Machines', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Machines', exact: true })).toBeVisible()
+  await page.locator('a.machine-card[href$="press-04"]').click()
+  await expect(page.getByRole('heading', { name: 'Press-4' })).toBeVisible()
+  await expect(page).toHaveURL(/\/dashboard\/machines\/press-04$/)
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Machines', exact: true })).toBeVisible()
+  await page.goForward()
+  await expect(page.getByRole('heading', { name: 'Press-4' })).toBeVisible()
+  expect(routeRequests).toEqual([])
+
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Press-4' })).toBeVisible()
+})
+
 test('all sensor readings are available with selectable history and thresholds', async ({
   page,
 }) => {

@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import { LocalLink as Link } from '@/components/ui/local-link'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, ArrowRight, Bell, Cpu, FileText, Gauge, HeartPulse, Radio, Sparkles, Wrench } from 'lucide-react'
 import { Badge, Empty, PageHead, Panel } from '@/components/ui/primitives'
